@@ -99,38 +99,46 @@ Hollow-cone pressure-swirl nozzle (Spraying Systems 1/4M-SS3, 0.71 mm orifice), 
 - A `.cine` reader: `pycine` (preferred) or `pims`
 
 ```sh
-pip install numpy pandas opencv-python pycine
+pip install -r requirements.txt
 ```
 
 ## How to use
 
-The main file is `sigmaImageProcessing.py`. It reads a Vision Research Phantom `.cine` file directly, with no TIFF export needed.
-
-1. Set `CINE_PATH` to the `.cine` file for one operating condition, or pass it on the command line.
-2. Set `BG_FRAME_INDEX` to the non-spraying reference frame (default `0`).
-3. Set `FRAME_START` / `FRAME_END` to the frame range to analyse. The paper used frames 100–2100: the first 100 frames were discarded so the spray was statistically stationary.
-4. **Set the pixel-to-mm calibration for your own setup.** The paper used 15.7 px/mm (Phantom v12, Nikon 105 mm f/2.8 at about 0.35 m working distance). This value is specific to each optical arrangement.
-5. Run:
+The main file is `sigmaImageProcessing.py`. It reads a Vision Research Phantom `.cine` file directly, with no TIFF export needed. Each run of the script processes one `.cine` file, i.e. one operating condition.
 
 ```sh
 python sigmaImageProcessing.py path/to/Pinj_2p0MPa.cine
 ```
 
-Optional flags:
+Options:
 
-| Flag | Background-subtracted signal |
-|---|---|
-| `--raw` | $G = I_{bg} - I_{sp}$ (method used in the paper) |
-| `--fractional` | $G / I_{bg}$, a robustness check against non-uniform backlighting |
+| Option | Default | Meaning |
+|---|---|---|
+| `--bg-file PATH` | — | separate `.cine` file that holds the non-spraying reference |
+| `--bg N` | `0` | index of the reference frame (in the `--bg-file`, if given) |
+| `--start N` | `100` (`0` with `--bg-file`) | first frame to process. The paper recorded 2100 frames and discarded the first 100 so the spray was statistically stationary |
+| `--end N` | end of file | stop before this frame |
+| `--px-per-mm X` | `15.7` | pixel-to-mm calibration (see below) |
+| `--raw` | ✓ | $G = I_{bg} - I_{sp}$ (method used in the paper) |
+| `--fractional` | | $G / I_{bg}$, a robustness check against non-uniform backlighting |
+| `--out DIR` | `Results_<cine name>_<mode>` | output folder, created next to the `.cine` file |
+
+**Set the pixel-to-mm calibration for your own setup.** The paper used 15.7 px/mm (Phantom v12, Nikon 105 mm f/2.8 at about 0.35 m working distance). This value is specific to each optical arrangement. The defaults, and the crop window (50 mm × 30 mm), can also be changed in the configuration block at the top of the script.
+
+For the sample data, where the reference and the spray frames are in two files:
+
+```sh
+python sigmaImageProcessing.py Sample_2p0MPa_spray.cine --bg-file Sample_2p0MPa_bg.cine
+```
 
 ### Outputs
 
-The script writes outputs to a results folder next to the `.cine` file:
+The script writes its outputs to the results folder:
 
 | File | Content |
 |---|---|
-| `Spray_Summary.csv` | one row per frame: frame index, per-frame preliminary angle (fit over all valid rows), outlier fraction, processing time |
-| `Spray_Profiles.csv` | one row per frame and pixel row: `Pixel_Y`, `Edge_Left`, `Edge_Right`, `Std_Dev` (σ*) |
+| `Spray_Summary.csv` | one row per frame: `Index`, `CineFile`, `Angle` (preliminary, fit over all valid rows), `Outlier_Frac`, `Proc_Time` |
+| `Spray_Profiles.csv` | one row per frame and pixel row: `Image_Index`, `Pixel_Y` (row from the lip plane, Z = `Pixel_Y` / px-per-mm), `Edge_Left`, `Edge_Right` (crop columns), `Std_Dev` (σ*, Eq. 6) |
 | `Processed_Images/processed_XXXX.png` | normalized 16-bit image $G^*$ for each frame |
 
 The script resumes where it stopped: frames that already have a PNG are skipped.
@@ -139,7 +147,16 @@ The script resumes where it stopped: frames that already have a PNG are skipped.
 
 ### Sample data
 
-Sample images (50 frames, P<sub>inj</sub> = 2.0 MPa) from the high-speed camera are available at: **[link to be added]**. They show the processing steps from the raw image to the two markers. The full data set is available from the authors on request.
+A sample recording at P<sub>inj</sub> = 2.0 MPa is available at: **[link to be added]**. It has two files:
+
+| File | Content |
+|---|---|
+| `Sample_2p0MPa_bg.cine` | the non-spraying reference (frame 0 of the run) |
+| `Sample_2p0MPa_spray.cine` | 50 consecutive spray frames from the statistically stationary part of the run (frames 1000–1049) |
+
+With these 50 frames, the ensemble analysis gives Z<sub>σ,max</sub> ≈ 6.1 mm, Z<sub>σ',min</sub> ≈ 8.3 mm and a spray angle of about 66°, close to the paper's values at 2.0 MPa.
+
+> **The sample shows how the pipeline works; it does not replace the full ensemble.** The markers converge to ±0.2 mm only beyond about 1000 frames (Fig. 11 in the paper). With only 50 frames, dσ/dZ is noisy and Z<sub>σ',min</sub> can change by more than 1 mm depending on which frames are used. The full 2000-frame recordings are available from the authors on request.
 
 ## Applicability
 

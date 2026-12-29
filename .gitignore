@@ -1,0 +1,11 @@
+# Raw high-speed camera data (large; share via a data link instead)
+*.cine
+*:Zone.Identifier
+
+# Script outputs
+Results_*/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
